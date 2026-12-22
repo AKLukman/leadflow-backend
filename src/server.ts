@@ -1,0 +1,63 @@
+import { Server } from 'http';
+import app from './app';
+import config from './config';
+import { logger, errorlogger } from './shared/logger';
+
+async function bootstrap() {
+  const server: Server = app.listen(config.port, () => {
+    logger.info(`LeadFlow AI server running on port ${config.port}`);
+  });
+
+  let isShuttingDown = false;
+
+  const exitHandler = (exitCode: number) => {
+    if (isShuttingDown) return;
+
+    isShuttingDown = true;
+
+    const timeout = setTimeout(() => {
+      process.exit(1);
+    }, 10000);
+
+    timeout.unref();
+
+    server.close(error => {
+      clearTimeout(timeout);
+
+      if (error) {
+        errorlogger.error('Failed to close server');
+        process.exit(1);
+      }
+
+      logger.info('Server closed');
+      process.exit(exitCode);
+    });
+  };
+
+  const unexpectedErrorHandler = (error: unknown) => {
+    errorlogger.error('Unexpected server error');
+
+    if (config.env === 'development') {
+      console.error(error);
+    }
+
+    exitHandler(1);
+  };
+
+  process.on('uncaughtException', unexpectedErrorHandler);
+
+  process.on('unhandledRejection', unexpectedErrorHandler);
+
+  process.on('SIGTERM', () => exitHandler(0));
+  process.on('SIGINT', () => exitHandler(0));
+}
+
+bootstrap().catch(error => {
+  errorlogger.error('Failed to start server');
+
+  if (config.env === 'development') {
+    console.error(error);
+  }
+
+  process.exit(1);
+});
