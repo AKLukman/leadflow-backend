@@ -1,0 +1,366 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String     @id @default(uuid())
+  name               String
+  email              String     @unique
+  password           String
+  profilePhoto       String?
+  role               UserRole   @default(SALES_REP)
+  status             UserStatus @default(ACTIVE)
+  needPasswordChange Boolean    @default(false)
+  lastLoginAt        DateTime?
+
+  assignedLeads  Lead[]        @relation("AssignedLeads")
+  approvedEmails Email[]       @relation("ApprovedEmails")
+  meetings       Meeting[]
+  activityLogs   ActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Company {
+  id            String  @id @default(uuid())
+  name          String
+  website       String?
+  domain        String? @unique
+  industry      String?
+  description   String? @db.Text
+  location      String?
+  employeeCount Int?
+  linkedinUrl   String?
+
+  leads    Lead[]
+  research CompanyResearch[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@map("companies")
+}
+
+model Lead {
+  id               String       @id @default(uuid())
+  name             String
+  email            String
+  phone            String?
+  jobTitle         String?
+  service          String
+  message          String       @db.Text
+  budget           Decimal?     @db.Decimal(12, 2)
+  currency         String       @default("GBP")
+  source           LeadSource   @default(WEBSITE)
+  status           LeadStatus   @default(NEW)
+  priority         LeadPriority @default(UNQUALIFIED)
+  score            Int          @default(0)
+  marketingConsent Boolean      @default(false)
+  crmContactId     String?
+  nextFollowUpAt   DateTime?
+  lastContactedAt  DateTime?
+
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  assignedToId String?
+  assignedTo   User?   @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  analyses           LeadAnalysis[]
+  emails             Email[]
+  meetings           Meeting[]
+  workflowExecutions WorkflowExecution[]
+  activityLogs       ActivityLog[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([email])
+  @@index([status, createdAt])
+  @@index([priority])
+  @@index([companyId])
+  @@index([assignedToId])
+  @@index([nextFollowUpAt])
+  @@map("leads")
+}
+
+model CompanyResearch {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  sourceUrl     String
+  pageTitle     String?
+  rawContent    String?        @db.Text
+  summary       String?        @db.Text
+  services      String[]       @default([])
+  technologies  String[]       @default([])
+  opportunities String[]       @default([])
+  metadata      Json?
+  status        ResearchStatus @default(PENDING)
+  errorMessage  String?        @db.Text
+  researchedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, createdAt])
+  @@map("company_research")
+}
+
+model LeadAnalysis {
+  id     String @id @default(uuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  score           Int
+  priority        LeadPriority
+  budgetScore     Int
+  serviceFitScore Int
+  urgencyScore    Int
+  companyFitScore Int
+
+  summary           String   @db.Text
+  reasoning         String   @db.Text
+  recommendation    String   @db.Text
+  suggestedServices String[] @default([])
+  painPoints        String[] @default([])
+  riskFactors       String[] @default([])
+
+  model            String
+  promptVersion    String
+  confidence       Float?
+  inputTokens      Int?
+  outputTokens     Int?
+  processingTimeMs Int?
+  metadata         Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@map("lead_analyses")
+}
+
+model Email {
+  id     String @id @default(uuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  to            String
+  subject       String
+  body          String      @db.Text
+  type          EmailType
+  status        EmailStatus @default(DRAFT)
+  isAiGenerated Boolean     @default(false)
+
+  approvedById String?
+  approvedBy   User?   @relation("ApprovedEmails", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  approvedAt        DateTime?
+  sentAt            DateTime?
+  scheduledAt       DateTime?
+  providerMessageId String?
+  errorMessage      String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([status, scheduledAt])
+  @@map("emails")
+}
+
+model Meeting {
+  id     String @id @default(uuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  title           String
+  description     String?       @db.Text
+  startAt         DateTime
+  endAt           DateTime
+  timezone        String        @default("Europe/London")
+  meetingUrl      String?
+  calendarEventId String?
+  status          MeetingStatus @default(SCHEDULED)
+  notes           String?       @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([userId, startAt])
+  @@map("meetings")
+}
+
+model WorkflowExecution {
+  id     String  @id @default(uuid())
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  workflow            WorkflowType
+  provider            String         @default("n8n")
+  externalExecutionId String?
+  idempotencyKey      String         @unique
+  status              WorkflowStatus @default(PENDING)
+
+  input        Json?
+  output       Json?
+  errorMessage String? @db.Text
+
+  retryCount  Int       @default(0)
+  maxRetries  Int       @default(3)
+  nextRetryAt DateTime?
+  startedAt   DateTime?
+  completedAt DateTime?
+  durationMs  Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([workflow, status])
+  @@index([status, nextRetryAt])
+  @@map("workflow_executions")
+}
+
+model ActivityLog {
+  id String @id @default(uuid())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  actor       ActivityActor
+  action      String
+  entityType  String
+  entityId    String?
+  description String        @db.Text
+  metadata    Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@map("activity_logs")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SALES_REP
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  DELETED
+}
+
+enum LeadSource {
+  WEBSITE
+  MANUAL
+  REFERRAL
+  LINKEDIN
+  EMAIL
+  WEBHOOK
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  RESEARCHING
+  QUALIFIED
+  DISQUALIFIED
+  CONTACTED
+  MEETING_BOOKED
+  PROPOSAL_SENT
+  WON
+  LOST
+}
+
+enum LeadPriority {
+  UNQUALIFIED
+  HOT
+  WARM
+  COLD
+}
+
+enum ResearchStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum EmailType {
+  INITIAL_RESPONSE
+  FOLLOW_UP
+  MEETING_CONFIRMATION
+  PROPOSAL
+  CUSTOM
+}
+
+enum EmailStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  NO_SHOW
+}
+
+enum WorkflowType {
+  LEAD_INTAKE
+  COMPANY_RESEARCH
+  LEAD_QUALIFICATION
+  EMAIL_GENERATION
+  EMAIL_DELIVERY
+  FOLLOW_UP
+  CRM_SYNC
+  MEETING_BOOKING
+}
+
+enum WorkflowStatus {
+  PENDING
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETED
+  FAILED
+  RETRYING
+  CANCELLED
+}
+
+enum ActivityActor {
+  USER
+  AI_AGENT
+  AUTOMATION
+  SYSTEM
+}

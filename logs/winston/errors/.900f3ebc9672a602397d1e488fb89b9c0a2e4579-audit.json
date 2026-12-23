@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "H:\\Projects\\leadflow\\backend\\logs\\winston\\errors\\.900f3ebc9672a602397d1e488fb89b9c0a2e4579-audit.json",
+    "files": [
+        {
+            "date": 1797980211964,
+            "name": "H:\\Projects\\leadflow\\backend\\logs\\winston\\errors\\leadflow-2026-12-22-error.log",
+            "hash": "92cebbb29e20416a6eab42e5b513242e8ea3088d558a8a012d92ca36b0b7f243"
+        }
+    ],
+    "hashType": "sha256"
+}

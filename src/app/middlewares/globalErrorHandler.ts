@@ -1,10 +1,15 @@
 import { ErrorRequestHandler, NextFunction, Request, Response } from 'express';
+
 import httpStatus from 'http-status';
 import { ZodError } from 'zod';
+import { Prisma } from '@prisma/client';
 
 import config from '../../config';
 import ApiError from '../../errors/ApiError';
 import handleZodError from '../../errors/handleZodError';
+import handleClientError from '../../errors/handleClientError';
+import handleValidationError from '../../errors/handleValidationError';
+
 import { IGenericErrorMessage } from '../../interfaces/error';
 import { errorlogger } from '../../shared/logger';
 
@@ -18,12 +23,27 @@ const globalErrorHandler: ErrorRequestHandler = (
     next(error);
     return;
   }
+
   let statusCode: number = httpStatus.INTERNAL_SERVER_ERROR;
+
   let message = 'Something went wrong!';
+
   let errorMessages: IGenericErrorMessage[] = [];
 
   if (error instanceof ZodError) {
     const simplifiedError = handleZodError(error);
+
+    statusCode = simplifiedError.statusCode;
+    message = simplifiedError.message;
+    errorMessages = simplifiedError.errorMessages;
+  } else if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    const simplifiedError = handleClientError(error);
+
+    statusCode = simplifiedError.statusCode;
+    message = simplifiedError.message;
+    errorMessages = simplifiedError.errorMessages;
+  } else if (error instanceof Prisma.PrismaClientValidationError) {
+    const simplifiedError = handleValidationError();
 
     statusCode = simplifiedError.statusCode;
     message = simplifiedError.message;
