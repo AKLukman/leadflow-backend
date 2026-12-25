@@ -1,3 +1,4 @@
+import { UserRole } from '@prisma/client';
 import { IGenericErrorMessage } from './error';
 
 export type IGenericResponse<T> = {
@@ -14,3 +15,11 @@ export type IGenericErrorResponse = {
   message: string;
   errorMessages: IGenericErrorMessage[];
 };
+
+export interface IAuthUser {
+  userId: string;
+  email: string;
+  role: UserRole;
+  sessionId: string;
+  needPasswordChange: boolean;
+}

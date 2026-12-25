@@ -9,6 +9,16 @@
             "date": 1797980211964,
             "name": "H:\\Projects\\leadflow\\backend\\logs\\winston\\errors\\leadflow-2026-12-22-error.log",
             "hash": "92cebbb29e20416a6eab42e5b513242e8ea3088d558a8a012d92ca36b0b7f243"
+        },
+        {
+            "date": 1797986435870,
+            "name": "H:\\Projects\\leadflow\\backend\\logs\\winston\\errors\\leadflow-2026-12-23-error.log",
+            "hash": "90116a1717db20a35ef7687080d4d34ac72203e87afcd48ad36adf306804aba8"
+        },
+        {
+            "date": 1798074461134,
+            "name": "H:\\Projects\\leadflow\\backend\\logs\\winston\\errors\\leadflow-2026-12-24-error.log",
+            "hash": "63f3b86f787aae0708dbcddebae053c8c89150136e460c1dba096c58920abefe"
         }
     ],
     "hashType": "sha256"
